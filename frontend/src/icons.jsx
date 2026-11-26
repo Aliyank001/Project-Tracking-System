@@ -2,6 +2,8 @@ import React from 'react'
 
 const paths = {
   logo: 'M4 12 12 4l8 8-8 8-8-8Zm4 0 4-4 4 4-4 4-4-4Z',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  close: 'M6 6l12 12M18 6 6 18',
   dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   projects: 'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   reports: 'M4 20h16 M7 16v-4m5 4V7m5 9v-7',
@@ -14,6 +16,10 @@ const paths = {
   clock: 'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   risk: 'M12 9v4m0 3h.01M10 4a2 2 0 0 1 4 0l7 14a1 1 0 0 1-1 2H4a1 1 0 0 1-1-2Z',
   check: 'm5 12 4 4L19 6',
+  tasks: 'M9 6h12M9 12h12M9 18h12M3 5l1 1 2-2M3 11l1 1 2-2M3 17l1 1 2-2',
+  timeline: 'M4 3v18M8 6h9v4H8zM12 14h9v4h-9z',
+  sparkles: 'm12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5ZM20 2v4m-2-2h4',
+  help: 'M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4m0 3h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   logout: 'M10 17l5-5-5-5m5 5H3m11-8h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5',
 }
 

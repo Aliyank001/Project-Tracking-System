@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import path
 from projects.team import assign_manager, manager_directory, project_team
+from projects.workspace import workspace_work, workspace_team
 
 from projects.notifications import (
     NotificationListView, mark_notification_read, notification_count, sync_deadline_notifications,
@@ -16,6 +17,7 @@ from projects.tracking_views import (
     ProgressReviewView,
     ProgressUpdateListCreateView,
     WorkItemDetailView,
+    WorkItemChoicesView,
     WorkItemListCreateView,
 )
 from projects.views import ProjectArchiveView, ProjectAuditListView, ProjectDetailView, ProjectListCreateView
@@ -23,6 +25,8 @@ from projects.views import ProjectArchiveView, ProjectAuditListView, ProjectDeta
 from . import views
 
 urlpatterns = [
+    path("api/v1/workspace/work/", workspace_work, name="workspace-work"),
+    path("api/v1/workspace/team/", workspace_team, name="workspace-team"),
     path("api/v1/project-statuses/", project_statuses, name="project-statuses"),
     path("api/v1/projects/<uuid:project_id>/risk-response/", risk_response, name="risk-response"),
     path("api/v1/manager-directory/", manager_directory, name="manager-directory"),
@@ -50,6 +54,11 @@ urlpatterns = [
         "api/v1/projects/<uuid:project_id>/work-items/",
         WorkItemListCreateView.as_view(),
         name="work-item-list",
+    ),
+    path(
+        "api/v1/projects/<uuid:project_id>/work-item-choices/",
+        WorkItemChoicesView.as_view(),
+        name="work-item-choices",
     ),
     path(
         "api/v1/projects/<uuid:project_id>/work-items/<int:pk>/",

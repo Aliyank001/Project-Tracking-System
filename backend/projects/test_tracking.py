@@ -3,7 +3,7 @@ from django.contrib.auth.models import Permission
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from .models import Project, ProjectAccess
+from .models import Project, ProjectAccess, WorkItem
 
 
 class TrackingApiTests(APITestCase):
@@ -62,6 +62,24 @@ class TrackingApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.client.get(self.items_url, {"kind": "milestone"}).data["count"], 1)
+
+    def test_dependency_choices_include_all_project_items_for_manager_only(self):
+        self.owner.user_permissions.add(Permission.objects.get(
+            content_type__app_label="projects", codename="change_project"
+        ))
+        WorkItem.objects.bulk_create([
+            WorkItem(project=self.project, **{**self.item, "title": f"Task {index}"})
+            for index in range(25)
+        ])
+        WorkItem.objects.create(project=self.other, **{**self.item, "title": "Private other project"})
+        url = reverse("work-item-choices", args=[self.project.pk])
+        self.client.force_login(self.owner)
+        choices = self.client.get(url)
+        self.assertEqual(choices.status_code, 200)
+        self.assertEqual(len(choices.data), 25)
+        self.assertNotIn("Private other project", [item["title"] for item in choices.data])
+        self.client.force_login(self.officer)
+        self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_assigned_officer_can_report_progress_but_not_change_the_plan(self):
         self.client.force_login(self.owner)

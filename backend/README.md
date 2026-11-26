@@ -202,6 +202,17 @@ Managers can assign an optional integer weight from 1 to 1000 to each task
 or milestone. Project progress is the weighted average when every active
 work item has a weight. Otherwise the latest self-reported percentage is
 used when available. The progress source appears in Overview and exports.
+Future-dated, superseded and correction-requested progress reports are excluded
+from the current progress summary and forecasts. Pending reports remain eligible
+and are identified as self-reported progress rather than approved progress.
+
+The forecast also supports projects with active tasks and no milestones. If no
+eligible progress report exists, it uses the mean task completion (weighted when
+all work items have weights). The EVM baseline uses milestones if present,
+otherwise tasks. Forecast responses include input source, missing-input reasons
+and stale-report warnings. A missing or malformed model leaves simulations and
+reports available. The bundled models are trained on synthetic data and have no
+validated accuracy for actual company projects. No external AI key is required.
 
 Changing approved budget or currency requires `budget_revision_reason` in
 the project PATCH. The project history shows actor, timestamp, before/after

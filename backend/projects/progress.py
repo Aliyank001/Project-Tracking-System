@@ -1,10 +1,17 @@
 from django.db.models import Count, F, OuterRef, Subquery, Sum
+from django.utils import timezone
 
 from .models import ProgressUpdate, WorkItem
 
 
+def current_progress_updates():
+    return ProgressUpdate.objects.filter(
+        reporting_date__lte=timezone.localdate(), replacement__isnull=True,
+    ).exclude(review__decision="correction_requested")
+
+
 def with_progress(projects):
-    updates = ProgressUpdate.objects.filter(project_id=OuterRef("pk"))
+    updates = current_progress_updates().filter(project_id=OuterRef("pk"))
     items = (
         WorkItem.objects.filter(project_id=OuterRef("pk"), is_active=True)
         .order_by().values("project_id")

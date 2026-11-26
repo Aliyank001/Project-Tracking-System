@@ -1,4 +1,5 @@
 import csv
+from datetime import timedelta
 from collections import Counter, defaultdict
 from decimal import Decimal
 
@@ -81,6 +82,28 @@ def report_chart_data(projects):
             for code, totals in sorted(spending.items())
         },
     }
+
+
+def delivery_metrics(projects):
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    starts = [monday - timedelta(weeks=offset) for offset in (3, 2, 1, 0)]
+    items = WorkItem.objects.filter(project__in=projects.filter(archived_at__isnull=True), is_active=True, kind="task")
+    completed = items.filter(percent_complete=100)
+    weeks = []
+    for start in starts:
+        rows = list(completed.filter(completed_at__date__gte=start, completed_at__date__lt=start + timedelta(days=7)))
+        known = [row for row in rows if row.completed_due_date]
+        on_time = sum(timezone.localtime(row.completed_at).date() <= row.completed_due_date for row in known)
+        weeks.append({"start": start, "completed": len(rows), "dated": len(known), "on_time": on_time,
+                      "on_time_percent": round(on_time * 100 / len(known)) if known else None})
+    known_count = sum(week["dated"] for week in weeks)
+    flags, _ = dashboard_risks(list(projects.filter(archived_at__isnull=True)), today)
+    return {"total": items.count(), "completed": completed.count(), "weeks": weeks,
+            "weekly_throughput": weeks[-1]["completed"],
+            "on_time_percent": round(sum(week["on_time"] for week in weeks) * 100 / known_count) if known_count else None,
+            "at_risk": len({flag["project_id"] for flag in flags}),
+            "undated_completions": completed.filter(completed_at__isnull=True).count()}
 
 
 @api_view(["GET"])
@@ -172,6 +195,7 @@ def report(request):
     return Response({
         "count": sum(charts["status_counts"].values()),
         "charts": charts,
+        "delivery": delivery_metrics(projects),
         "results": [project_row(p) for p in projects[:200]],
     })
 

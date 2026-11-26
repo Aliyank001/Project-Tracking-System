@@ -91,6 +91,8 @@ class WorkItem(models.Model):
     )
     acceptance_note = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    completed_at = models.DateTimeField(null=True, blank=True, editable=False)
+    completed_due_date = models.DateField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["planned_end", "id"]

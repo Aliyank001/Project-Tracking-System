@@ -1,7 +1,8 @@
-import React, {createContext, useContext, useEffect, useState} from 'react'
+import React, {createContext, useContext, useEffect, useId, useRef, useState} from 'react'
 import {API, save} from './api'
 import {useLoad} from './main'
 import {Icon} from './icons'
+import {DeliveryCharts, PinProject} from './workspace'
 
 const statusOptions = ['proposed', 'planned', 'active', 'on_hold', 'completed', 'cancelled']
 const label = value => String(value ?? '—').replaceAll('_', ' ')
@@ -26,16 +27,16 @@ function ProjectCards({rows}) {
       <strong>{progressValue(row) == null ? '—' : progressValue(row) + '%'}</strong></div>
     {progressValue(row) != null && <progress aria-label={row.title + ' progress'} value={progressValue(row)} max="100" />}
     <div className="project-card-footer"><span><Icon name="clock" size={15} />{row.planned_end}</span>
-      <a aria-label={'Open ' + row.title} href={'#/projects/' + row.id}><Icon name="arrow" size={16} /></a></div>
+      <a className="button" aria-label={'Open ' + row.title} href={'#/projects/' + row.id}>Open project</a></div>
   </article>)}</div>
 }
 
-function Heading({tag, title, subtitle, action}) {
+export function Heading({tag, title, subtitle, action}) {
   return <div className="heading"><div><p className="eyebrow">{tag}</p><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>
 }
 
-function Load({state, children}) {
-  if (state.loading) return <div className="panel" role="status">Loading…</div>
+export function Load({state, children}) {
+  if (state.loading) return <div className="panel loading" role="status"><span className="loading-spinner" />Loading your workspace…</div>
   if (state.error) return <div className="panel error" role="alert">{state.error.message}</div>
   return children(state.data)
 }
@@ -61,9 +62,18 @@ export function Dashboard({user}) {
   const [responseFlag, setResponseFlag] = useState(null)
   const state = useLoad('dashboard/', version)
   const portfolio = permitted(user, 'change_project') || permitted(user, 'view_projectauditevent')
-  return <><Heading tag="OVERVIEW" title={portfolio ? 'A clear view of your projects.' : 'Your work, in focus.'}
-    subtitle={portfolio ? 'See project progress, deadlines and where your team needs attention.' : 'See your assignments and keep progress up to date.'}
-    action={<a className="button primary" href="#/projects"><Icon name="projects" size={16} /> View projects</a>} />
+  return <><div className="dashboard-welcome"><div>
+    <p className="eyebrow">{user.is_superuser ? 'ADMIN WORKSPACE' : portfolio ? 'PROJECT WORKSPACE' : 'MY WORKSPACE'}</p>
+    <h1>{portfolio ? 'Your project command center' : 'Let’s get your work moving'}</h1>
+    <p>{portfolio ? 'See what’s moving, what needs a decision, and what comes next.' : 'Find your assignments, share progress, and follow up on feedback.'}</p>
+    <div className="actions"><a className="button primary" href="#/projects"><Icon name="projects" size={17} />Open projects</a>
+      {user.is_staff ? <a className="button" href="#/administration">Manage people</a> :
+        <a className="button" href="#/notifications">Check inbox</a>}</div>
+  </div><div className="welcome-art" aria-hidden="true"><div className="art-ring" />
+    <div className="art-task"><Icon name="team" /> Team workspace</div>
+    <div className="art-project"><Icon name="projects" size={26} /><strong>ProjectTrack</strong><span>Plan · Assign · Deliver</span>
+      <div className="art-progress"><span /></div></div>
+  </div></div>
     <Load state={state}>{data => <>
       {(!portfolio || data.my_work?.length > 0) && <section className="panel"><h2>My assigned work</h2>
         <Records records={data.my_work ?? []} empty="You have no open assignments." render={item =>
@@ -80,12 +90,12 @@ export function Dashboard({user}) {
       {data.flags.length > 0 && <div className="attention-banner">
         <span className="tile-icon"><Icon name="risk" /></span><div><strong>{data.at_risk_count === 1 ? '1 project needs attention' : data.at_risk_count + ' projects need attention'}</strong>
           <small>{data.flags[0].reason}</small></div>
-        <a className="button primary" href={'#/projects/' + data.flags[0].project_id}>Review project <Icon name="arrow" size={15} /></a>
+        <a className="button primary" href={'#/projects/' + data.flags[0].project_id}>Review project</a>
       </div>}
       <div className="columns">
-        <section className="panel"><div className="section-title"><h2>Portfolio health</h2>
-          <a className="caption" href="#/projects">View all projects ↗</a></div><ProjectTable rows={data.projects} compact /></section>
-        <section className="panel"><h2>Upcoming milestones</h2>
+        <section className="panel"><div className="section-title"><div><h2>Project activity</h2><small>Your latest projects at a glance</small></div>
+          <a className="button" href="#/projects">View all projects</a></div><ProjectTable rows={data.projects} compact /></section>
+        <section className="panel upcoming-panel"><div className="section-title"><h2>Coming up next</h2><Icon name="clock" /></div>
           {data.upcoming.length ? <ul className="records">{data.upcoming.map((row, index) =>
             <li key={index}><a href={'#/projects/' + row.project_id}>{row.title}</a><small>{row.due_date}</small></li>)}</ul> :
             <p className="empty">No incomplete milestones due in the next {data.lookahead_days} days.</p>}
@@ -96,7 +106,7 @@ export function Dashboard({user}) {
             <progress aria-label={currency + ' budget utilization'} value={Number(amounts.recorded)} max={Math.max(1, Number(amounts.budget))} />
           </div>)}
         </section>
-        <section className="panel"><h2>Risk flags</h2>
+        <section className="panel risk-panel"><h2>Risk flags</h2>
           {responseFlag && <Editor key={responseFlag.signature} title="Respond to risk flag"
             fields={[
               ['dismiss', 'Action', [{value: 'false', label: 'Save feedback'}, {value: 'true', label: 'Dismiss from my view'}]],
@@ -125,7 +135,7 @@ function Field({field, values}) {
   const value = values[name] ?? ''
   return <label>{caption}{required && <span aria-hidden="true"> *</span>}
     {Array.isArray(type) ? <select name={name} defaultValue={value} required={required}>
-      <option value="">Select…</option>{type.map(item => {
+      <option value="">{name === 'predecessor' ? 'None — independent work item' : 'Select…'}</option>{type.map(item => {
         const value = typeof item === 'object' ? item.value : item
         return <option key={value} value={value}>{typeof item === 'object' ? item.label : label(item)}</option>
       })}
@@ -133,13 +143,24 @@ function Field({field, values}) {
       type === 'file' ? <input name={name} type="file" accept=".pdf,.png,.jpg,.jpeg" /> :
       <input name={name} type={type === 'money' || type === 'integer' ? 'number' : type}
         defaultValue={value} required={required} min={['money', 'integer'].includes(type) ? 0 : undefined}
-        max={name === 'percent_complete' ? 100 : undefined} step={type === 'money' ? '0.01' : undefined} />}
+        max={{percent_complete: 100, weight: 1000, budget_cut: 100, price_increase: 100, resource_loss: 90, extra_days: 365}[name]} step={type === 'money' ? '0.01' : undefined} />}
+    {name === 'weight' && <small>Optional. A higher weight gives this item more influence on total project progress.</small>}
+    {name === 'predecessor' && <small>Select the work this item depends on, or leave it independent.</small>}
   </label>
 }
 
 function Editor({title, fields, values = {}, extra = {}, path, method, onSaved, onCancel}) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const dialog = useRef(null)
+  const headingId = useId()
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {element.close(); document.body.style.overflow = previousOverflow}
+  }, [])
   async function submit(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -160,12 +181,18 @@ function Editor({title, fields, values = {}, extra = {}, path, method, onSaved, 
       setBusy(false)
     }
   }
-  return <form className="panel editor" onSubmit={submit}><h2>{title}</h2>
+  return <dialog className="editor-dialog" ref={dialog} aria-labelledby={headingId} onCancel={event => {
+    event.preventDefault()
+    if (!busy) onCancel()
+  }}><form className="editor" onSubmit={submit}>
+    <header className="editor-heading"><div><p className="eyebrow">PROJECT WORKSPACE</p><h2 id={headingId}>{title}</h2></div>
+      <button type="button" className="icon-button" aria-label="Close form" disabled={busy} onClick={onCancel}><Icon name="close" /></button></header>
+    <p className="form-help">Fields marked * are required.</p>
     <div className="form-grid">{fields.map(field => <Field key={field[0]} field={field} values={values} />)}</div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="actions"><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-      <button type="button" onClick={onCancel}>Cancel</button></div>
-  </form>
+      <button type="button" disabled={busy} onClick={onCancel}>Cancel</button></div>
+  </form></dialog>
 }
 
 const projectFields = [
@@ -179,10 +206,11 @@ function projectFormFields(statuses, currentStatus) {
   return projectFields.map(field => field[0] === 'status' ? ['status', 'Status', allowed] : field)
 }
 const itemFields = [
-  ['kind', 'Type', ['task', 'milestone']], ['title', 'Title'], ['planned_start', 'Planned start', 'date'],
+  ['kind', 'Type', [{value: 'task', label: 'Task'}, {value: 'milestone', label: 'Milestone'}]], ['title', 'Title'], ['planned_start', 'Planned start', 'date'],
   ['planned_end', 'Due date', 'date'], ['assignee', 'Assignee user ID', 'integer', false],
   ['predecessor', 'Predecessor item ID', 'integer', false], ['percent_complete', 'Completion (%)', 'integer'],
-  ['acceptance_note', 'Acceptance note', 'textarea', false], ['is_active', 'Active', ['true', 'false']],
+  ['acceptance_note', 'Completion requirements', 'textarea', false],
+  ['is_active', 'Work item availability', [{value: 'true', label: 'Active'}, {value: 'false', label: 'Inactive'}]],
   ['weight', 'Progress weight (1–1000)', 'integer', false],
 ]
 const progressFields = [
@@ -220,7 +248,7 @@ export function ProjectList({user, archived, initialSearch}) {
   const managers = useLoad(create && user.is_superuser ? 'manager-directory/' : null)
   const defaultStatus = statuses.find(option => option.value === 'proposed' && option.enabled)?.value
     ?? statuses.find(option => option.enabled)?.value ?? 'proposed'
-  return <><Heading tag="REGISTER" title={archived ? 'Archived projects' : 'Projects'}
+  return <><Heading tag="PROJECT DIRECTORY" title={archived ? 'Archived projects' : 'Your projects'}
     subtitle={archived ? 'Browse archived projects and their history.' : 'Search and track the projects you can access.'}
     action={!archived && permitted(user, 'add_project') && <button className="primary" onClick={() => setCreate(true)}>+ New project</button>} />
     <nav className="tabs" aria-label="Project register views">
@@ -234,17 +262,20 @@ export function ProjectList({user, archived, initialSearch}) {
       <p className="panel">Create an account in the Project Managers group in Administration first.</p>
     }</Load> : <Editor title="Register a project" fields={projectFormFields(statuses)} values={{status: defaultStatus, currency: 'NGN'}}
       path="projects/" onSaved={project => {location.hash = '/projects/' + project.id}} onCancel={() => setCreate(false)} />)}
-    <section className="panel">
+    <section className="panel project-filters">
       <form className="filters" onSubmit={event => {
         event.preventDefault(); setPage(1); setFilters(Object.fromEntries(new FormData(event.currentTarget)))
       }}>
         <Field field={['search', 'Search title or department', 'search', false]} values={{search: initialSearch}} />
-        <Field field={['project_id', 'Project ID', 'text', false]} values={{}} />
-        <Field field={['owner', 'Owner username', 'text', false]} values={{}} />
-        <Field field={['department', 'Department', 'text', false]} values={{}} />
         <Field field={['status', 'Status', statuses.length ? statuses : statusOptions, false]} values={{}} />
-        <Field field={['start', 'Planned from', 'date', false]} values={{}} />
-        <Field field={['end', 'Planned to', 'date', false]} values={{}} /><button>Apply filters</button>
+        <button className="primary">Apply filters</button>
+        <details className="advanced-filters"><summary>More filters</summary><div className="form-grid">
+          <Field field={['project_id', 'Project ID', 'text', false]} values={{}} />
+          <Field field={['owner', 'Owner username', 'text', false]} values={{}} />
+          <Field field={['department', 'Department', 'text', false]} values={{}} />
+          <Field field={['start', 'Planned from', 'date', false]} values={{}} />
+          <Field field={['end', 'Planned to', 'date', false]} values={{}} />
+        </div></details>
       </form>
     </section>
     <div className="register-layout" aria-label="Project display">
@@ -253,7 +284,7 @@ export function ProjectList({user, archived, initialSearch}) {
     </div>
     <Load state={state}>{data => <>
       {layout === 'cards' ? <ProjectCards rows={data.results} /> : <section className="panel"><ProjectTable rows={data.results} /></section>}
-      <Pager page={page} setPage={setPage} data={data} />
+      <div className="register-footer"><span>{data.count} projects in this view</span><Pager page={page} setPage={setPage} data={data} /></div>
     </>}</Load>
   </>
 }
@@ -323,7 +354,7 @@ function ProgressTab({project, user}) {
   </section>
 }
 
-function ProjectTab({tab, project, user}) {
+export function ProjectTab({tab, project, user}) {
   const root = 'projects/' + project.id + '/'
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
@@ -332,6 +363,7 @@ function ProjectTab({tab, project, user}) {
   const state = useLoad(root + tab + '/?' + queryString({...scenario, page}), version)
   const manage = user.is_superuser || project.owner === user.id
   const team = useLoad(edit && manage && tab === 'work-items' ? root + 'team/' : null)
+  const dependencies = useLoad(edit && manage && tab === 'work-items' ? root + 'work-item-choices/' : null)
   const choices = team.data ? accountChoices([team.data.owner, ...team.data.members]) : []
   if (edit?.assignee && !choices.some(choice => choice.value === edit.assignee)) {
     choices.push({value: edit.assignee, label: 'Previous assignee (access removed)'})
@@ -340,17 +372,24 @@ function ProjectTab({tab, project, user}) {
     'work-items': manage && permitted(user, 'add_workitem'),
     expenditure: manage && permitted(user, 'add_expenditure'),
   }[tab]
-  const forms = {'work-items': itemFields.map(field => field[0] === 'assignee'
-    ? ['assignee', 'Assignee', choices, false] : field), expenditure: expenditureFields}
+  const predecessorChoices = (dependencies.data ?? [])
+    .filter(item => item.id !== edit?.id)
+    .map(item => ({value: item.id, label: item.title + ' (#' + item.id + ')'}))
+  const forms = {'work-items': itemFields.map(field => {
+    if (field[0] === 'assignee') return ['assignee', 'Assignee', choices, false]
+    if (field[0] === 'predecessor') return ['predecessor', 'Depends on (optional)', predecessorChoices, false]
+    return field
+  }), expenditure: expenditureFields}
   const headings = {'work-items': 'Tasks and milestones',
     expenditure: 'Budget and expenditure', audit: 'Audit history', analytics: 'Analytics and scenarios'}
   const actions = {'work-items': 'Add work item', expenditure: 'Record expenditure'}
   if (tab === 'analytics') return <section className="panel"><h2>{headings[tab]}</h2>
-    <form className="filters" onSubmit={event => {event.preventDefault(); setScenario(Object.fromEntries(new FormData(event.currentTarget)))}}>
+    <p>Change a value and run the scenario to compare its effect. These calculations do not edit the project.</p>
+    <form className="filters" onSubmit={event => {event.preventDefault(); setScenario(Object.fromEntries(new FormData(event.currentTarget))); setVersion(value => value + 1)}}>
       {[['budget_cut', 'Budget cut (%)'], ['extra_days', 'Additional delay (days)'],
         ['price_increase', 'Price increase (%)'], ['resource_loss', 'Resource loss (%)']].map(([name, caption]) =>
         <Field key={name} field={[name, caption, 'integer']} values={{[name]: 0}} />)}
-      <button className="primary">Run scenario</button>
+      <button className="primary" disabled={state.loading}>{state.loading ? 'Calculating…' : 'Run scenario'}</button>
     </form>
     <Load state={state}>{data => <Analytics data={data} />}</Load>
   </section>
@@ -359,7 +398,8 @@ function ProjectTab({tab, project, user}) {
       {canWrite && <button className="primary" onClick={() => setEdit({})}>{actions[tab]}</button>}
     </div>
     {edit && manage && tab === 'work-items' && team.error && <p className="error" role="alert">{team.error.message}</p>}
-    {edit && (!manage || tab !== 'work-items' || team.data) && <Editor key={edit.id ?? 'new'} title={edit.id ? 'Update work item' : actions[tab]}
+    {edit && manage && tab === 'work-items' && dependencies.error && <p className="error" role="alert">{dependencies.error.message}</p>}
+    {edit && (!manage || tab !== 'work-items' || (team.data && dependencies.data)) && <Editor key={edit.id ?? 'new'} title={edit.id ? 'Update work item' : actions[tab]}
       fields={edit.progressOnly ? [itemFields[6]] : forms[tab]}
       values={{kind: 'task', percent_complete: 0, is_active: true, ...edit}}
       path={root + tab + '/' + (edit.id ? edit.id + '/' : '')} method={edit.id ? 'PATCH' : 'POST'}
@@ -443,32 +483,33 @@ function Budget({summary}) {
 
 function Analytics({data}) {
   const {evm, forecast, currency} = data
-  return <><div className="metrics">
+  return <><div className="metrics analytics-metrics">
     {[['Schedule index', evm.spi], ['Cost index', evm.cpi], ['Estimated at completion', money(evm.eac, currency)]].map(([name, value]) =>
-      <div className="panel metric" key={name}><span>{name}</span><strong>{value ?? '—'}</strong></div>)}
+      <div className="panel metric" key={name}><span>{name}</span><strong className={name === 'Estimated at completion' ? 'amount-metric' : undefined}>{value ?? '—'}</strong></div>)}
     </div><p className="caption">{evm.method}</p>
     {(evm.schedule_status || evm.cost_status) && <p>Schedule: {evm.schedule_status || 'insufficient data'} · Cost: {evm.cost_status || 'insufficient data'}</p>}
-    <h3>Synthetic forecast</h3>
+    <h3>Project forecast <span className="pill">Synthetic training data</span></h3>
     {forecast.status === 'available' ? <><p>Delay probability <strong>{Math.round(forecast.delay_probability * 100)}%</strong> · Estimated delay <strong>{forecast.days_late} days</strong> · Estimated final cost <strong>{money(forecast.final_cost, currency)}</strong></p>
-      <p className="caption">{forecast.limitation} Method {forecast.method}. Reporting date {forecast.data_date}.</p></> :
-      <p className="empty">Insufficient data. Add a milestone, budget and progress report to an underway project.</p>}
+      <p className="caption">{forecast.limitation} Method {forecast.method}. Data date {forecast.data_date}. Progress source: {label(forecast.progress_source)}.</p>
+      {forecast.warnings?.map(warning => <p className="insight-note" key={warning}>{warning}</p>)}</> :
+      <div className="insight-note"><div><strong>Forecast unavailable</strong><ul>{(forecast.reasons?.length ? forecast.reasons : ['Add an active task or milestone and an approved budget to get started.']).map(reason => <li key={reason}>{reason}</li>)}</ul></div></div>}
     {data.forest_evaluation && <p className="caption">
       Random Forest evaluation on {data.forest_evaluation.held_out_projects} synthetic projects ·
       {' '}{(data.forest_evaluation.delay_accuracy * 100).toFixed(1)}% delay accuracy ·
       {' '}{data.forest_evaluation.days_late_mae.toFixed(2)} days mean absolute error ·
       {' '}{(data.forest_evaluation.final_cost_ratio_mae * 100).toFixed(2)} percentage points cost-ratio error.
     </p>}
-    <h3>Scenario comparison</h3><p className="caption">{data.scenario_basis}</p>
-    <div className="table-wrap"><table><thead><tr><th>Case</th><th>Budget</th><th>Est. cost</th><th>Budget gap</th><th>Projected date</th></tr></thead>
+    <h3>Scenario comparison</h3><p className="caption">{data.scenario_basis}</p><p>{data.scenario_note}</p>
+    {data.scenarios.length > 0 && <div className="table-wrap"><table><thead><tr><th>Case</th><th>Budget</th><th>Est. cost</th><th>Budget gap</th><th>Delay vs due date</th><th>Projected date</th></tr></thead>
       <tbody>{data.scenarios.map(row => <tr key={row.case}><td>{label(row.case)}</td><td>{money(row.budget, currency)}</td>
-        <td>{money(row.estimated_cost, currency)}</td><td>{money(row.budget_gap, currency)}</td><td>{row.finish_date}</td></tr>)}</tbody>
-    </table></div>
+        <td>{money(row.estimated_cost, currency)}</td><td>{money(row.budget_gap, currency)}</td><td>{row.extra_days} days</td><td>{row.finish_date}</td></tr>)}</tbody>
+    </table></div>}
   </>
 }
 
-export function ProjectDetail({id, user}) {
+export function ProjectDetail({id, user, initialSection = 'overview'}) {
   const statuses = useContext(StatusContext)
-  const [tab, setTab] = useState('overview')
+  const [requestedTab, setTab] = useState(initialSection)
   const [edit, setEdit] = useState(false)
   const [version, setVersion] = useState(0)
   const [archiveError, setArchiveError] = useState('')
@@ -497,26 +538,31 @@ export function ProjectDetail({id, user}) {
       const tabs = [['overview', 'Overview'], ['work-items', portfolio ? 'Tasks & milestones' : 'My tasks'], ['progress-updates', 'Progress']]
       if (portfolio) tabs.push(['expenditure', 'Budget'], ['analytics', 'Analytics'], ['audit', 'History'])
       if (canManage) tabs.push(['team', 'Team'])
+      const tab = tabs.some(([key]) => key === requestedTab) ? requestedTab : 'overview'
+      const sectionIcons = {overview: 'dashboard', 'work-items': 'check', 'progress-updates': 'clock',
+        expenditure: 'reports', analytics: 'risk', audit: 'admin', team: 'team'}
       return <><a className="back" href={archived ? '#/projects/archived' : '#/projects'}>
-        ← {archived ? 'Archived projects' : 'Project register'}
+        {archived ? 'Back to archived projects' : 'Back to projects'}
       </a><Heading tag={project.department} title={project.title}
         subtitle={'Due ' + project.planned_end + ' · ' + statusCaption(statuses, project.status) + (archived ? ' · Archived' : '')}
-        action={canManage && <div className="actions">
-          {!archived && <button onClick={() => setEdit(true)}>Edit project</button>}
-          {(archived || ['completed', 'cancelled'].includes(project.status)) &&
+        action={<div className="actions"><PinProject user={user} id={id} />
+          {canManage && !archived && <button onClick={() => setEdit(true)}>Edit project</button>}
+          {canManage && (archived || ['completed', 'cancelled'].includes(project.status)) &&
             <button disabled={archiveBusy} onClick={() => changeArchive(!archived)}>
               {archived ? 'Restore project' : 'Archive project'}
             </button>}
         </div>} />
         {archiveError && <p className="error" role="alert">{archiveError}</p>}
-        <div className="tabs" aria-label="Project sections">{tabs.map(([key, text]) =>
+        <div className="project-layout"><nav className="project-nav" aria-label="Project sections"><p className="nav-label">PROJECT MENU</p>{tabs.map(([key, text]) =>
           <button key={key} aria-pressed={tab === key} onClick={() => {
             setTab(key)
             if (key === 'overview' && tab !== key) reload()
-          }}>{text}</button>)}</div>
+          }}><Icon name={sectionIcons[key]} size={18} />{text}</button>)}</nav>
+        <div className="project-body">
         {edit && <Editor title="Edit project" fields={[...projectFormFields(statuses, project.status), ['budget_revision_reason', 'Reason if revising budget', 'textarea', false]]} values={project} path={'projects/' + id + '/'}
           method="PATCH" onCancel={() => setEdit(false)} onSaved={() => {setEdit(false); reload()}} />}
-        {tab === 'overview' ? <><section className="panel project-overview"><h2>Project overview</h2>
+        {tab === 'overview' ? <><section className="panel project-overview"><div className="section-title"><h2>Project overview</h2>
+          <span className={'pill ' + project.status}>{statusCaption(statuses, project.status)}</span></div>
           <p>{project.description || 'No description provided.'}</p>
           {portfolio && project.progress_summary?.percent != null && <div className="overview-progress">
             <small>Project progress</small><strong>{project.progress_summary.percent}%</strong>
@@ -527,10 +573,20 @@ export function ProjectDetail({id, user}) {
             {portfolio && <><dt>Owner</dt><dd>User #{project.owner}</dd>
               <dt>Approved budget</dt><dd>{money(project.approved_budget, project.currency)}</dd>
               <dt>Progress</dt><dd>{project.progress_summary?.percent == null ? 'Unavailable' :
-                project.progress_summary.percent + '% · ' + label(project.progress_summary.source)}</dd></>}</dl></section></> :
+                project.progress_summary.percent + '% · ' + label(project.progress_summary.source)}</dd></>}</dl></section>
+          <div className="project-shortcuts">
+            {[
+              ['work-items', portfolio ? 'Manage the work' : 'Open my tasks', 'Tasks, due dates and assignments', 'check'],
+              ['progress-updates', 'Progress & reviews', 'Updates, evidence and review decisions', 'clock'],
+              ...(canManage ? [['team', 'Your project team', 'Add people and manage project access', 'team']] : []),
+            ].map(([key, title, description, icon]) => <button key={key} className="shortcut" onClick={() => setTab(key)}>
+              <span className="tile-icon"><Icon name={icon} /></span><strong>{title}</strong><small>{description}</small>
+            </button>)}
+          </div></> :
           tab === 'progress-updates' ? <ProgressTab project={project} user={user} /> :
           tab === 'team' && canManage ? <ProjectTeam project={project} user={user} onManagerChange={reload} /> :
           <ProjectTab key={tab} tab={tab} project={project} user={user} />}
+        </div></div>
       </>
     }}</Load>
   </>
@@ -645,6 +701,7 @@ export function Reports() {
     </form>
     </section>
     <Load state={state}>{data => <>
+      <DeliveryCharts data={data.delivery} />
       <ReportCharts charts={data.charts} />
       <section className="panel"><h2>Project details</h2>
         <p>{data.count} matching projects{data.count > data.results.length ? ' · Table preview limited to 200' : ''}</p>

@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import GenericAPIView, ListCreateAPIView, RetrieveUpdateAPIView
 from rest_framework.response import Response
 
-from .access import can_view_portfolio, visible_projects
+from .access import can_view_portfolio, manages_project, visible_projects
 from .models import ProgressEvidence, ProgressReview, ProgressUpdate, ProjectAuditEvent, WorkItem
 from .notifications import notify_assignment, notify_review
 from .tracking_serializers import ProgressReviewSerializer, ProgressUpdateSerializer, WorkItemSerializer
@@ -72,6 +72,15 @@ class WorkItemListCreateView(ProjectTrackingMixin, ListCreateAPIView):
         item = serializer.save(project=self.project)
         notify_assignment(item)
         self.audit("work_item_created", {"work_item_id": item.pk})
+
+
+class WorkItemChoicesView(ProjectTrackingMixin, GenericAPIView):
+    def get(self, request, *args, **kwargs):
+        if not manages_project(request.user, self.project):
+            raise PermissionDenied("Only the project manager can select dependencies.")
+        return Response(list(
+            WorkItem.objects.filter(project=self.project).order_by("title", "pk").values("id", "title")
+        ))
 
 
 class WorkItemDetailView(ProjectTrackingMixin, RetrieveUpdateAPIView):

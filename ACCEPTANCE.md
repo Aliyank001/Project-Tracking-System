@@ -1,7 +1,7 @@
 # ProjectTrack SRS acceptance checklist
 
 Verification used an isolated SQLite test database and temporary company
-accounts. The Django suite passed 26 tests. The React production build
+accounts. The November 25, 2026 Django suite passed 38 tests. The React production build
 passed. The results below are engineering checks for local acceptance.
 
 | SRS ID | Acceptance check | Result and evidence |
@@ -30,3 +30,17 @@ passed. The results below are engineering checks for local acceptance.
 The deadline command was run twice in tests and generated only one reminder
 per eligible event. Recurring execution requires configuring the deployment
 host scheduler. The test results cover the local SQLite environment.
+
+## November 25 analytics and deployment audit
+
+- Added eight analytics regressions: task-only/weighted inputs, scenario effects,
+  overdue dates, closed/missing-input explanations, model failures, current
+  progress revisions, corrupt weights and unauthorized access.
+- Production settings and WhiteNoise delivery were exercised locally: React
+  assets, Admin CSS, HTTPS redirects, host rejection and health endpoint.
+  Django's optional HSTS preload registration advisory W021 is intentional;
+  the audit did not submit a shared hosting hostname to a preload list.
+- The actual Linux Docker/Gunicorn startup and a hosted PostgreSQL database
+  were not exercised. Complete the live checks in DEPLOYMENT.md after hosting.
+- Forecast weights and accuracy metrics come from synthetic training data;
+  these results do not establish accuracy for real company projects.

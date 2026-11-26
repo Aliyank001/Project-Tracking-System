@@ -1,4 +1,5 @@
 from django.core.validators import URLValidator
+from django.utils import timezone
 from rest_framework import serializers
 
 from .access import can_view_portfolio
@@ -8,6 +9,18 @@ from .models import ProgressEvidence, ProgressReview, ProgressUpdate, ProjectAcc
 class WorkItemSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     is_active = serializers.BooleanField(default=True)
+
+    def save(self, **kwargs):
+        previous = self.instance.percent_complete if self.instance else 0
+        progress = self.validated_data.get("percent_complete", previous)
+        if progress < 100:
+            kwargs.update(completed_at=None, completed_due_date=None)
+        elif previous < 100:
+            kwargs.update(
+                completed_at=timezone.now(),
+                completed_due_date=self.validated_data.get("planned_end", getattr(self.instance, "planned_end", None)),
+            )
+        return super().save(**kwargs)
 
     class Meta:
         model = WorkItem

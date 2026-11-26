@@ -15,7 +15,6 @@ python -m venv .venv
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py setup_company_roles
 .\.venv\Scripts\python.exe manage.py createsuperuser
-.\.venv\Scripts\python.exe manage.py seed_demo YOUR_USERNAME
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
@@ -59,9 +58,10 @@ appropriate to their duties in **Administration → Users**.
 ## Calculations and model
 
 - Budget remaining equals approved budget minus recorded expenditure. Variance uses the opposite sign, so a positive variance means spending exceeds the baseline. Expenditure is recorded in the project's currency. Audit history preserves baseline revisions.
-- EVM allocates the baseline evenly across active milestones. Planned value uses milestones due as of today, earned value uses recorded milestone completion and actual cost uses dated expenditure through today. Ratios show as unavailable where a denominator is zero.
+- EVM allocates the baseline evenly across active milestones, falling back to active tasks when there are no milestones. Planned value uses items due as of today, earned value uses their completion and actual cost uses expenditure dated through today. Ratios show as unavailable where a denominator is zero.
 - The demo trains a logistic model for delay classification and linear models for days late and final cost as a share of budget. The included dataset contains 700 synthetic snapshots, one per fictional project. The split is 560 train and 140 held out. Held-out results were 85.0% delay accuracy (60.7% majority baseline), 5.05 days mean absolute error and 3.95 percentage points mean absolute error for final cost as a share of approved budget. These measurements apply to the synthetic generator.
-- Scenario comparisons apply 50%, 100% and 150% of the input shocks to best, base and worst cases. The simulator does not write project data.
+- Forecasts use weighted active work items where all weights are set, otherwise the latest eligible progress report, otherwise equal shares of active work items. Future-dated, superseded and correction-requested reports are excluded. Missing input or an unavailable model returns an explanation. The model uses synthetic training data and has not been validated on real company projects; it requires no external AI API key.
+- Scenario comparisons apply 50%, 100% and 150% of the input shocks to best, base and worst cases. The simulator does not write project data. Open overdue projects never show a finish before today. Closed or archived projects cannot be simulated.
 
 Reproduce the dataset and metrics from the project folder with `python backend/projects/train_forecast.py`. The dataset and versioned model are in `backend/projects/forecast_data/`.
 
@@ -75,8 +75,10 @@ models, which had lower error on the two numeric targets.
 
 From `backend`, run `.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run` and `.\.venv\Scripts\python.exe manage.py test`. The automated suite covers session/CSRF checks, project access, work item dependencies, budget validation, risk rules, report isolation and scenario calculations. From `frontend`, run `npm.cmd run build`.
 
-The local delivery check applied the migrations to SQLite, passed all 11 Django
-tests, and built the React bundle. A Microsoft Edge smoke test verified sign-in,
+The November 25, 2026 audit passed 38 Django tests on SQLite and built the React
+production bundle. Additional regressions cover task-only forecasts, scenario
+effects, missing/corrupt model fallback, and eligible progress revisions.
+A Microsoft Edge smoke test verified sign-in,
 dashboard and project navigation, expenditure entry, scenario recalculation,
 filtered CSV, a 390 px report viewport, and sign-out.
 
