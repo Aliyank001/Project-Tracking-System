@@ -1,7 +1,7 @@
 # ProjectTrack SRS acceptance checklist
 
 Verification used an isolated SQLite test database and temporary company
-accounts. The November 25, 2026 Django suite passed 38 tests. The React production build
+accounts. The November 28, 2026 Django suite passed 44 tests. The React production build
 passed. The results below are engineering checks for local acceptance.
 
 | SRS ID | Acceptance check | Result and evidence |
@@ -26,6 +26,13 @@ passed. The results below are engineering checks for local acceptance.
 - Auditor viewed project history and reports with no project edit action.
 
 ## Deployment checks
+
+Project chat was verified with two isolated browser accounts: automatic message
+delivery, replies, file download and mobile layout passed. API regressions cover
+cursor history, upload validation, author impersonation, outsider/cross-project
+access, revoked membership, archived read-only history and CSRF. Existing private
+task visibility remains unchanged. These are local checks; the feature requires
+deployment of migration 0011 and the updated frontend before live use.
 
 The deadline command was run twice in tests and generated only one reminder
 per eligible event. Recurring execution requires configuring the deployment

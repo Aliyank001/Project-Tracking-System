@@ -195,6 +195,23 @@ class ProjectStatusSetting(models.Model):
         return self.label
 
 
+class ProjectMessage(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.PROTECT)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    text = models.TextField(blank=True, max_length=4000)
+    attachment_name = models.CharField(max_length=255, blank=True)
+    attachment_size = models.PositiveIntegerField(default=0)
+    attachment_content = models.BinaryField(null=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        indexes = [models.Index(fields=["project", "id"])]
+        constraints = [models.CheckConstraint(
+            condition=~Q(text="") | Q(attachment_size__gt=0), name="project_message_not_empty",
+        )]
+
+
 class Expenditure(models.Model):
     project = models.ForeignKey(Project, on_delete=models.PROTECT)
     entered_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

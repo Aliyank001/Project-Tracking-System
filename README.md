@@ -40,6 +40,17 @@ Run `seed_demo` on an existing user. It adds four fixed demo projects on the fir
 
 ## Company workflow
 
+Each project has **Team chat** for messages, links and work attachments up to
+5 MB. Everyone with project access can participate, including reviewers and
+auditors. The chat does not expose another officer's private tasks or progress
+submissions. Archived projects retain read-only conversation history. Removing
+project membership blocks messages and attachment downloads immediately on the
+server. Messages refresh every 10 seconds while the chat tab is visible.
+
+Files are stored in the project database, so the hosted Neon connection keeps
+them across Render redeploys. The project supports PDF, PNG/JPEG, Office ZIP
+formats, ZIP archives and UTF-8 text/code files; downloads require project access.
+
 Set up a separate installation and database for each company. The default
 groups come from `setup_company_roles`. Assign each employee the group
 appropriate to their duties in **Administration → Users**.
@@ -75,7 +86,7 @@ models, which had lower error on the two numeric targets.
 
 From `backend`, run `.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run` and `.\.venv\Scripts\python.exe manage.py test`. The automated suite covers session/CSRF checks, project access, work item dependencies, budget validation, risk rules, report isolation and scenario calculations. From `frontend`, run `npm.cmd run build`.
 
-The November 25, 2026 audit passed 38 Django tests on SQLite and built the React
+The November 28, 2026 checks passed 44 Django tests on SQLite and built the React
 production bundle. Additional regressions cover task-only forecasts, scenario
 effects, missing/corrupt model fallback, and eligible progress revisions.
 A Microsoft Edge smoke test verified sign-in,

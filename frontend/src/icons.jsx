@@ -16,6 +16,8 @@ const paths = {
   clock: 'M12 8v4l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   risk: 'M12 9v4m0 3h.01M10 4a2 2 0 0 1 4 0l7 14a1 1 0 0 1-1 2H4a1 1 0 0 1-1-2Z',
   check: 'm5 12 4 4L19 6',
+  chat: 'M21 11a8 8 0 0 1-8 8H7l-5 3 2-6a8 8 0 1 1 17-5ZM8 10h8M8 14h5',
+  attachment: 'm8 12 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l8-8m-3 9 6-6',
   tasks: 'M9 6h12M9 12h12M9 18h12M3 5l1 1 2-2M3 11l1 1 2-2M3 17l1 1 2-2',
   timeline: 'M4 3v18M8 6h9v4H8zM12 14h9v4h-9z',
   sparkles: 'm12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5ZM20 2v4m-2-2h4',

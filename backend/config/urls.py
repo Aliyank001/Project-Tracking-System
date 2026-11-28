@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path
 from projects.team import assign_manager, manager_directory, project_team
 from projects.workspace import workspace_work, workspace_team
+from projects.chat import ProjectChatView, ChatAttachmentView
 
 from projects.notifications import (
     NotificationListView, mark_notification_read, notification_count, sync_deadline_notifications,
@@ -25,6 +26,8 @@ from projects.views import ProjectArchiveView, ProjectAuditListView, ProjectDeta
 from . import views
 
 urlpatterns = [
+    path("api/v1/projects/<uuid:project_id>/messages/", ProjectChatView.as_view(), name="project-chat"),
+    path("api/v1/projects/<uuid:project_id>/messages/<int:pk>/attachment/", ChatAttachmentView.as_view(), name="chat-attachment"),
     path("api/v1/workspace/work/", workspace_work, name="workspace-work"),
     path("api/v1/workspace/team/", workspace_team, name="workspace-team"),
     path("api/v1/project-statuses/", project_statuses, name="project-statuses"),

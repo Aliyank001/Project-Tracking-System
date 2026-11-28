@@ -147,6 +147,9 @@ are specifically wanted.
 - Closed projects explain why simulations are disabled.
 - Complete a new task and inspect dated report charts. Older completions
   without timestamps are excluded from weekly metrics.
+- Open a project's **Team chat** in two separate accounts. Send a message and
+  a work file; verify automatic refresh and download. Remove one member and
+  confirm both their conversation and file access are blocked.
 - Redeploy once and verify users, projects and evidence remain. Evidence
   bytes live in PostgreSQL, not an ephemeral upload directory.
 

@@ -189,6 +189,23 @@ The local server uses debug settings. With `DJANGO_DEBUG=0`, set a private
 
 ## Budget, reports and analytics
 
+### Project team chat
+
+- `GET /api/v1/projects/<id>/messages/` returns the latest 50 messages in
+  chronological order and `has_older`. Use `before=<id>` for earlier history
+  or `after=<id>` for incremental updates. These parameters are exclusive.
+- `POST` to the same endpoint accepts `text` (up to 4000 characters), optional
+  multipart `attachment` (up to 5 MB), or both. Sender identity comes from the
+  authenticated session; clients cannot impersonate another author.
+- `GET /api/v1/projects/<id>/messages/<message-id>/attachment/` downloads a
+  shared file after checking current project access. File bytes are omitted
+  from message-list queries and stored in the database rather than local disk.
+- All authorized project members can participate. Removing membership blocks
+  reading, posting and file downloads. Archived projects allow history reads
+  and downloads, with no new messages. Personal work-item isolation is unchanged.
+
+### Existing project reports
+
 - `GET /api/v1/projects/<id>/expenditure/` includes a paginated expenditure list and all-entry totals.
 - `POST /api/v1/projects/<id>/expenditure/` requires **Can add expenditure** and project ownership (or superuser). Send `date`, `amount`, `category`, `reference` and optional `note`. Amounts use the project currency.
 - `GET /api/v1/dashboard/` returns status counts, due milestones, spending and risk flags. Configure the date windows with `MILESTONE_LOOKAHEAD_DAYS` and `PROGRESS_STALE_DAYS`.

@@ -2,6 +2,7 @@ import React, {createContext, useContext, useEffect, useId, useRef, useState} fr
 import {API, save} from './api'
 import {useLoad} from './main'
 import {Icon} from './icons'
+import {ProjectChat} from './chat'
 import {DeliveryCharts, PinProject} from './workspace'
 
 const statusOptions = ['proposed', 'planned', 'active', 'on_hold', 'completed', 'cancelled']
@@ -510,11 +511,19 @@ function Analytics({data}) {
 export function ProjectDetail({id, user, initialSection = 'overview'}) {
   const statuses = useContext(StatusContext)
   const [requestedTab, setTab] = useState(initialSection)
+  const projectNavigation = useRef(null)
   const [edit, setEdit] = useState(false)
   const [version, setVersion] = useState(0)
   const [archiveError, setArchiveError] = useState('')
   const [archiveBusy, setArchiveBusy] = useState(false)
   const state = useLoad('projects/' + id + '/', version)
+  useEffect(() => {
+    const navigation = projectNavigation.current
+    const selected = navigation?.querySelector('[aria-pressed="true"]')
+    if (selected && navigation.scrollWidth > navigation.clientWidth) {
+      navigation.scrollLeft = selected.offsetLeft - navigation.offsetLeft - (navigation.clientWidth - selected.offsetWidth) / 2
+    }
+  }, [requestedTab, state.data?.id])
   const reload = () => setVersion(v => v + 1)
   async function changeArchive(archived) {
     setArchiveBusy(true)
@@ -535,12 +544,12 @@ export function ProjectDetail({id, user, initialSection = 'overview'}) {
       const canManage = owner && permitted(user, 'change_project')
       const portfolio = owner || permitted(user, 'view_projectauditevent')
       const archived = Boolean(project.archived_at)
-      const tabs = [['overview', 'Overview'], ['work-items', portfolio ? 'Tasks & milestones' : 'My tasks'], ['progress-updates', 'Progress']]
+      const tabs = [['overview', 'Overview'], ['work-items', portfolio ? 'Tasks & milestones' : 'My tasks'], ['progress-updates', 'Progress'], ['chat', 'Team chat']]
       if (portfolio) tabs.push(['expenditure', 'Budget'], ['analytics', 'Analytics'], ['audit', 'History'])
       if (canManage) tabs.push(['team', 'Team'])
       const tab = tabs.some(([key]) => key === requestedTab) ? requestedTab : 'overview'
       const sectionIcons = {overview: 'dashboard', 'work-items': 'check', 'progress-updates': 'clock',
-        expenditure: 'reports', analytics: 'risk', audit: 'admin', team: 'team'}
+        expenditure: 'reports', analytics: 'risk', audit: 'admin', team: 'team', chat: 'chat'}
       return <><a className="back" href={archived ? '#/projects/archived' : '#/projects'}>
         {archived ? 'Back to archived projects' : 'Back to projects'}
       </a><Heading tag={project.department} title={project.title}
@@ -553,7 +562,7 @@ export function ProjectDetail({id, user, initialSection = 'overview'}) {
             </button>}
         </div>} />
         {archiveError && <p className="error" role="alert">{archiveError}</p>}
-        <div className="project-layout"><nav className="project-nav" aria-label="Project sections"><p className="nav-label">PROJECT MENU</p>{tabs.map(([key, text]) =>
+        <div className="project-layout"><nav className="project-nav" ref={projectNavigation} aria-label="Project sections"><p className="nav-label">PROJECT MENU</p>{tabs.map(([key, text]) =>
           <button key={key} aria-pressed={tab === key} onClick={() => {
             setTab(key)
             if (key === 'overview' && tab !== key) reload()
@@ -578,12 +587,14 @@ export function ProjectDetail({id, user, initialSection = 'overview'}) {
             {[
               ['work-items', portfolio ? 'Manage the work' : 'Open my tasks', 'Tasks, due dates and assignments', 'check'],
               ['progress-updates', 'Progress & reviews', 'Updates, evidence and review decisions', 'clock'],
+              ['chat', 'Talk to your team', 'Messages, questions and shared work files', 'chat'],
               ...(canManage ? [['team', 'Your project team', 'Add people and manage project access', 'team']] : []),
             ].map(([key, title, description, icon]) => <button key={key} className="shortcut" onClick={() => setTab(key)}>
               <span className="tile-icon"><Icon name={icon} /></span><strong>{title}</strong><small>{description}</small>
             </button>)}
           </div></> :
           tab === 'progress-updates' ? <ProgressTab project={project} user={user} /> :
+          tab === 'chat' ? <ProjectChat key={project.id} project={project} user={user} /> :
           tab === 'team' && canManage ? <ProjectTeam project={project} user={user} onManagerChange={reload} /> :
           <ProjectTab key={tab} tab={tab} project={project} user={user} />}
         </div></div>
