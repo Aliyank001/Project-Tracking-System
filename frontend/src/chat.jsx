@@ -113,29 +113,27 @@ export function ProjectChat({project, user}) {
   }
 
   return <section className="panel chat-panel">
-    <div className="section-title"><div><h2>Team chat</h2><small>Messages and work shared with this project's members.</small></div>
-      <button disabled={refreshing || denied} onClick={refresh}>{refreshing ? 'Refreshing…' : 'Refresh chat'}</button></div>
-    <p className="chat-privacy"><Icon name="team" size={16} /> Everyone with access to this project can read this conversation and its shared files.</p>
+    <div className="section-title"><div><h2>Team chat</h2><small>Visible to project members</small></div>
+      <div className="actions"><button disabled={refreshing || denied} onClick={refresh} aria-label="Refresh chat" title="Updates automatically every 10 seconds">{refreshing ? '…' : 'Refresh'}</button>
+        {!loading && !denied && <button className="icon-button" aria-label="Latest messages" title="Latest messages" onClick={() => {if (list.current) list.current.scrollTop = list.current.scrollHeight}}><Icon name="arrow" /></button>}</div></div>
     {readError && <p className="error" role="alert">{readError}</p>}
     {hasOlder && !denied && <button className="chat-history" disabled={olderBusy} onClick={loadOlder}>{olderBusy ? 'Loading…' : 'Load older messages'}</button>}
     <div className="chat-messages" ref={list} role="log" aria-label="Project conversation" aria-live="polite" aria-relevant="additions" tabIndex="0">
-      {loading ? <p role="status">Loading conversation…</p> : !messages.length && !denied ? <div className="chat-empty"><span className="tile-icon"><Icon name="chat" size={24} /></span><h3>Start the conversation.</h3><p>Ask a question, share a work file, or post a link for your project team.</p></div> : null}
+      {loading ? <p role="status">Loading…</p> : !messages.length && !denied ? <p className="chat-empty">No messages yet.</p> : null}
       {messages.map(message => <article className={'chat-message' + (message.author === user.id ? ' own' : '')} key={message.id}>
         <div className="chat-message-meta"><strong>{message.author_name}{message.author === user.id ? ' · You' : ''}</strong>
           <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time></div>
         {message.text && <MessageText text={message.text} />}
         {message.attachment_size > 0 && <a className="chat-file" href={API + root + message.id + '/attachment/'} download>
-          <Icon name="attachment" /><span><strong>{message.attachment_name}</strong><small>{Math.max(1, Math.ceil(message.attachment_size / 1024))} KB · Download shared file</small></span></a>}
+          <Icon name="attachment" /><span><strong>{message.attachment_name}</strong><small>{Math.max(1, Math.ceil(message.attachment_size / 1024))} KB</small></span></a>}
       </article>)}
     </div>
-    {!loading && !denied && <div className="chat-refresh-note"><small>Checks for new messages every 10 seconds while this tab is visible.</small><button onClick={() => {if (list.current) list.current.scrollTop = list.current.scrollHeight}}>Latest messages</button></div>}
-    {readOnly ? <p className="insight-note">This project is archived. Conversation history and files remain available; restore the project to send messages.</p> : !denied &&
+    {readOnly ? <p className="insight-note">Archived project · chat is read-only.</p> : !denied &&
       <form className="chat-composer" ref={form} onSubmit={send}>
-        <label>Message your team<textarea name="text" rows="3" maxLength="4000" placeholder="Share an update, ask a question, or paste a work link…" disabled={sending || loading} /></label>
-        <div className="chat-compose-actions"><label>Attach work file (optional)<input name="attachment" type="file" disabled={sending || loading}
+        <label><span className="chat-input-label">Message your team</span><textarea name="text" rows="2" maxLength="4000" placeholder="Type a message…" disabled={sending || loading} /></label>
+        <div className="chat-compose-actions"><label>File (5 MB max)<input name="attachment" type="file" disabled={sending || loading}
           accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx,.pptx,.zip,.txt,.md,.csv,.json,.py,.js,.jsx,.ts,.tsx,.css,.html" /></label>
-          <button className="primary" disabled={sending || loading}>{sending ? 'Sending…' : 'Send message'}</button></div>
-        <small>Up to 5 MB per file. PDF, images, Office documents, ZIP, text and code files.</small>
+          <button className="primary" aria-label="Send message" disabled={sending || loading}>{sending ? 'Sending…' : 'Send'}</button></div>
         {sendError && <p className="error" role="alert">{sendError}</p>}
       </form>}
   </section>

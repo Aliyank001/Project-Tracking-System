@@ -562,7 +562,7 @@ export function ProjectDetail({id, user, initialSection = 'overview'}) {
             </button>}
         </div>} />
         {archiveError && <p className="error" role="alert">{archiveError}</p>}
-        <div className="project-layout"><nav className="project-nav" ref={projectNavigation} aria-label="Project sections"><p className="nav-label">PROJECT MENU</p>{tabs.map(([key, text]) =>
+        <div className={'project-layout' + (tab === 'chat' ? ' chat-layout' : '')}><nav className="project-nav" ref={projectNavigation} aria-label="Project sections"><p className="nav-label">PROJECT MENU</p>{tabs.map(([key, text]) =>
           <button key={key} aria-pressed={tab === key} onClick={() => {
             setTab(key)
             if (key === 'overview' && tab !== key) reload()
